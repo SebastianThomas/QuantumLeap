@@ -1,0 +1,25 @@
+name = "QuantumLeap"
+version = "0.1.0"
+keywords = ["math"]
+defaultTargets = ["QuantumLeap"]
+
+[leanOptions]
+pp.unicode.fun = true # pretty-prints `fun a ↦ b`
+autoImplicit = false
+relaxedAutoImplicit = false
+maxSynthPendingDepth = 3 # same as Mathlib, so instance search behaves identically
+# `weak.linter.mathlibStandardSet` is intentionally off: it runs Mathlib's full
+# style-linter suite on every edit, which makes the editor noticeably slower.
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.35.0"
+
+[[require]]
+name = "cslib"
+scope = "leanprover"
+rev = "v4.35.0"
+
+[[lean_lib]]
+name = "QuantumLeap"

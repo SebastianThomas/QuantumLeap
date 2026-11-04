@@ -1,0 +1,10 @@
+{
+  "files.watcherExclude": {
+    "**/.lake/**": true
+  },
+  "search.exclude": {
+    "**/.lake": true
+  },
+  "files.insertFinalNewline": true,
+  "files.trimTrailingWhitespace": true
+}
