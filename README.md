@@ -11,6 +11,39 @@ lake build
 
 CsLib has no binary cache, but only the CsLib modules you import get compiled (a few seconds).
 
+### Git hooks
+
+Enable the repo's hooks once per clone:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+- **pre-commit** runs `scripts/lint.sh` on the staged `.lean` files: whitespace checks
+  (trailing spaces, tabs, CRLF, final newline), then each file is elaborated with
+  Mathlib's style linters on (line length, unused variables/tactics, `simp` style, …).
+  Any error or warning fails the commit, except `sorry`, which is shown but allowed.
+- **pre-push** runs `lake build` and `lake lint` (Batteries' declaration linters:
+  unused arguments, missing docstrings on `def`s, syntactic tautologies, …).
+
+CI runs the same checks. Useful variants:
+
+```bash
+scripts/lint.sh                      # lint every .lean file in the repo
+```
+
+```bash
+NO_SORRY=1 scripts/lint.sh           # also treat `sorry` as a failure
+```
+
+```bash
+git commit --no-verify               # skip the hook for a WIP commit
+```
+
+The Mathlib linters run only in the hook and CI, not in the editor, to keep editing fast.
+To silence one locally, use the `set_option linter.… false` it names, or `@[nolint …]`
+for `lake lint` findings.
+
 ## Conventions
 
 - Files use the module system (`module` / `public import`). Put declarations meant
