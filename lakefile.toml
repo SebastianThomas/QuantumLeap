@@ -15,12 +15,18 @@ maxSynthPendingDepth = 3 # same as Mathlib, so instance search behaves identical
 [[require]]
 name = "mathlib"
 scope = "leanprover-community"
-rev = "v4.35.0"
+rev = "v4.36.0"
 
 [[require]]
 name = "cslib"
 scope = "leanprover"
-rev = "v4.35.0"
+rev = "v4.36.0"
+
+# Required by the course template.
+[[require]]
+name = "waterfall"
+git = "https://github.com/samth/waterfall.git"
+rev = "v0.2.0"
 
 [[lean_lib]]
 name = "QuantumLeap"

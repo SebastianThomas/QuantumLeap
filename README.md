@@ -1,6 +1,22 @@
 # QuantumLeap
 
-Lean 4 project on Lean / Mathlib / CsLib `v4.35.0`.
+Lean 4 project on Lean / Mathlib / CsLib `v4.36.0`, built from the
+[FAA2026 course project template](https://github.com/sorrachai/FAA2026_project).
+We use our own library name, `QuantumLeap`, instead of the template's `FAA2026`.
+
+## Course updates
+
+Once per clone, add the template as the `upstream` remote:
+
+```bash
+git remote add upstream https://github.com/sorrachai/FAA2026_project.git
+```
+
+Then pull later course updates with:
+
+```bash
+git pull upstream main
+```
 
 ## Setup
 
