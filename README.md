@@ -60,6 +60,24 @@ The Mathlib linters run only in the hook and CI, not in the editor, to keep edit
 To silence one locally, use the `set_option linter.… false` it names, or `@[nolint …]`
 for `lake lint` findings.
 
+## Third-party code
+
+The files in [`QuantumLeap/Vendor/PR689/`](QuantumLeap/Vendor/PR689/) are **not our work**.
+They come from CsLib pull request
+[#689](https://github.com/leanprover/cslib/pull/689) by Yusheng Zhao
+([@exAClior](https://github.com/exAClior)), commit
+`af1eb55e5a2778d7f363bb3b93fa9a723977ae6b`, under the
+[Apache 2.0 license](QuantumLeap/Vendor/PR689/LICENSE). The original copyright headers are kept.
+
+The PR description states: "Claude assisted with documentation drafting and style review. All
+Lean definitions, theorems, and proofs are human-authored."
+
+Our changes to these files:
+
+- Import paths point to the vendored copies.
+
+To see every difference from the original, compare with the files at that commit.
+
 ## Conventions
 
 - Files use the module system (`module` / `public import`). Put declarations meant
