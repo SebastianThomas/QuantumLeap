@@ -7,7 +7,8 @@ Authors: QudeLeap Team
 /-
 Vendored from CsLib pull request #689 (https://github.com/leanprover/cslib/pull/689),
 commit af1eb55e5a2778d7f363bb3b93fa9a723977ae6b.
-Modified for QuantumLeap: import paths. See README.md, "Third-party code".
+Modified for QuantumLeap: import paths; deprecated lemma names replaced (AI-generated edit).
+See README.md, "Third-party code".
 -/
 
 module
@@ -119,7 +120,7 @@ theorem ket_injective : Function.Injective (ket (R := R)) := by
   intro x y hxy
   by_contra hne
   have h : ket x x = ket y x := by rw [hxy]
-  rw [ket_apply, ket_apply, if_pos rfl, if_neg hne] at h
+  rw [ket_apply, ket_apply, ite_eq_left rfl, ite_eq_right hne] at h
   exact one_ne_zero h
 
 theorem norm_ket (x : R.Index) : ‖(ket x : StateVector R)‖ = 1 :=

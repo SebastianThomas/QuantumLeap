@@ -7,7 +7,8 @@ Authors: QudeLeap Team
 /-
 Vendored from CsLib pull request #689 (https://github.com/leanprover/cslib/pull/689),
 commit af1eb55e5a2778d7f363bb3b93fa9a723977ae6b.
-Modified for QuantumLeap: import paths. See README.md, "Third-party code".
+Modified for QuantumLeap: import paths; deprecated lemma names replaced (AI-generated edit).
+See README.md, "Third-party code".
 -/
 
 module
@@ -464,9 +465,9 @@ theorem ofPerm_apply_ket (sigma : Equiv.Perm R.Index) (x : R.Index) :
   ext i
   rw [ofPerm_apply, PureState.ket_apply, PureState.ket_apply]
   by_cases h : sigma i = x
-  · rw [if_pos h, if_pos (by rw [← h]; exact (Equiv.symm_apply_apply sigma i).symm)]
-  · rw [if_neg h,
-      if_neg (fun hi => h (by rw [hi]; exact Equiv.apply_symm_apply sigma x))]
+  · rw [ite_eq_left h, ite_eq_left (by rw [← h]; exact (Equiv.symm_apply_apply sigma i).symm)]
+  · rw [ite_eq_right h,
+      ite_eq_right (fun hi => h (by rw [hi]; exact Equiv.apply_symm_apply sigma x))]
 
 theorem ofPerm_mem_unitaryGroup (sigma : Equiv.Perm R.Index) :
     (ofPerm sigma : HilbertOperator R) ∈ Matrix.unitaryGroup R.Index ℂ :=

@@ -75,6 +75,8 @@ Lean definitions, theorems, and proofs are human-authored."
 Our changes to these files:
 
 - Import paths point to the vendored copies.
+- The deprecated lemmas `if_pos` and `if_neg` are replaced by `ite_eq_left` and `ite_eq_right`
+  (`State.lean`: `ket_injective`; `Gate.lean`: `ofPerm_apply_ket`). **This edit is AI-generated.**
 
 To see every difference from the original, compare with the files at that commit.
 
