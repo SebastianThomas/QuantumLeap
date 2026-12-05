@@ -12,16 +12,16 @@ maxSynthPendingDepth = 3
 [[require]]
 name = "mathlib"
 scope = "leanprover-community"
-rev = "v4.36.0"
+rev = "v4.33.1"
 
 [[require]]
-name = "mathlib"
+name = "cslib"
 scope = "leanprover"
-rev = "v4.36.0"
+rev = "v4.33.1"
 
 [[require]]
 name = "waterfall"
-git = "https://www.github.com/samth/waterfall.git"
+git = "https://github.com/samth/waterfall.git"
 rev = "v0.2.0"
 
 [[lean_lib]]
