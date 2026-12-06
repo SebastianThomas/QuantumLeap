@@ -1,15 +1,15 @@
 module
 
-public import QuantumLeap.Vendor.PR689.Gate
+public import QuantumLeap.Model.CostedGate
 
 /-!
 # Circuits and generic gates
 
-- `Circuit R`: a list of gates on `R`, applied first to last. Its gate count is its length.
+- `Circuit R`: a list of costed gates on `R`, applied first to last. Budgets add.
 - `Gate.reflection v`: the reflection `2 |v⟩⟨v| - I` about a unit vector `v`. Grover's diffusion
   operator is the reflection about the uniform superposition.
-- `Gate.mapping ψ φ`: some gate sending `ψ` to `φ`. It is used for state preparation, which is
-  free in the query model. The extension goal (E1) replaces it by an explicit circuit.
+- `Gate.mapping ψ φ`: some gate sending `ψ` to `φ`. Using this matrix-level existence
+  construction in `QM` additionally requires an elementary implementation certificate.
 -/
 
 @[expose] public section
@@ -50,8 +50,8 @@ namespace QuantumLeap
 
 open Cslib.Quantum
 
-/-- A circuit: a list of gates, applied first to last. -/
-abbrev Circuit (R : Register) : Type := List (Gate R)
+/-- A circuit: certified gates applied first to last. -/
+abbrev Circuit (R : Register) : Type := List (CostedGate R)
 
 namespace Circuit
 
@@ -59,13 +59,24 @@ variable {R : Register}
 
 noncomputable section
 
+/-- Sum the certified elementary-gate budgets; list length is not the gate count. -/
+def cost (C : Circuit R) : ℕ :=
+  (C.map CostedGate.budget).sum
+
+@[simp]
+theorem cost_nil : (cost ([] : Circuit R)) = 0 := rfl
+
+@[simp]
+theorem cost_cons (G : CostedGate R) (C : Circuit R) :
+    cost (G :: C) = G.budget + C.cost := rfl
+
 /-- Apply the gates of `C` to `ψ` one after another, first to last. -/
 def apply (C : Circuit R) (ψ : PureState R) : PureState R :=
-  C.foldl (fun φ G => G.apply φ) ψ
+  C.foldl (fun φ G => G.gate.apply φ) ψ
 
 /-- The unitary implemented by `C`: for `[G₁, …, Gₙ]` this is `Gₙ * ⋯ * G₁`. -/
 def toGate (C : Circuit R) : Gate R :=
-  C.reverse.prod
+  (C.map CostedGate.gate).reverse.prod
 
 /-- Running a circuit gate by gate is applying its unitary. -/
 theorem apply_eq_toGate_apply (C : Circuit R) (ψ : PureState R) :

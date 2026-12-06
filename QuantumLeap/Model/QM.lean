@@ -24,8 +24,9 @@ neither read the state nor inspect the oracle except by querying it.
 `run O p ψ : PMF (α × PureState R × Cost)` executes `p` from the state `ψ`, answering every
 `query` with the gate `O`. Before any measurement the distribution is a point mass, and each
 measurement branches by the Born rule and collapses the state to the observed basis ket. `Cost`
-counts queries and gates. It grows only at `query` and `circuit` nodes, so it follows from the
-program itself rather than from annotations (unlike CSLib's `TimeM`).
+counts queries exactly and accumulates certified upper bounds on elementary gate applications.
+A circuit charges the sum of its gate budgets, rather than its list length. Classical
+computation and oracle implementation gates are not included.
 
 `queryComplexity O P ψ₀` is the worst-case number of queries of `P` over all oracles in the
 family `O` and all runs with positive probability.
@@ -62,8 +63,8 @@ variable {R : Register}
 /-- Apply the circuit `C`. -/
 def circuit (C : Circuit R) : QM R Unit := FreeM.lift (QOp.circuit C)
 
-/-- Apply the single gate `G`. -/
-def gate (G : Gate R) : QM R Unit := circuit [G]
+/-- Apply a gate with a certified elementary implementation budget. -/
+def gate (G : CostedGate R) : QM R Unit := circuit [G]
 
 /-- Query the oracle once. -/
 def query : QM R Unit := FreeM.lift (QOp.query (R := R))
@@ -81,12 +82,12 @@ end QM
 
 /-! ## Cost -/
 
-/-- The resources used by a run: oracle queries and gates. -/
+/-- Resources used by a run: exact oracle queries and a certified elementary-gate budget. -/
 @[ext]
 structure Cost where
   /-- Number of oracle queries. -/
   queries : ℕ
-  /-- Number of gates (circuit lengths). -/
+  /-- Certified upper bound on non-oracle elementary gate applications. -/
   gates : ℕ
 deriving DecidableEq
 
@@ -108,10 +109,22 @@ instance : AddCommMonoid Cost where
   add_comm a b := by ext <;> simp [Nat.add_comm]
   nsmul := nsmulRec
 
+@[simp]
+theorem nsmul_queries (n : ℕ) (c : Cost) : (n • c).queries = n * c.queries := by
+  induction n with
+  | zero => simp
+  | succ n ih => simp [succ_nsmul, ih, Nat.succ_mul]
+
+@[simp]
+theorem nsmul_gates (n : ℕ) (c : Cost) : (n • c).gates = n * c.gates := by
+  induction n with
+  | zero => simp
+  | succ n ih => simp [succ_nsmul, ih, Nat.succ_mul]
+
 /-- The cost of one oracle query. -/
 def oneQuery : Cost := ⟨1, 0⟩
 
-/-- The cost of applying a circuit with `n` gates. -/
+/-- Charge an elementary-gate budget of `n`. -/
 def ofGates (n : ℕ) : Cost := ⟨0, n⟩
 
 end Cost
@@ -128,7 +141,7 @@ noncomputable section
 
 /-- How each operation acts, given the oracle gate `O`. -/
 def QOp.interp (O : Gate R) : {ι : Type} → QOp R ι → Sem R ι
-  | _, .circuit C => fun s => PMF.pure ((), C.apply s.1, s.2 + Cost.ofGates C.length)
+  | _, .circuit C => fun s => PMF.pure ((), C.apply s.1, s.2 + Cost.ofGates C.cost)
   | _, .query => fun s => PMF.pure ((), O.apply s.1, s.2 + Cost.oneQuery)
   | _, .measure => fun s => s.1.measure.map fun x => (x, PureState.ket x, s.2)
 
@@ -148,22 +161,44 @@ theorem exec_pure (O : Gate R) (a : α) (s : PureState R × Cost) :
 
 theorem exec_bind (O : Gate R) (p : QM R α) (k : α → QM R β) (s : PureState R × Cost) :
     exec O (p >>= k) s = (exec O p s).bind fun r => exec O (k r.1) r.2 := by
-  sorry
+  simp only [exec, FreeM.liftM_bind]
+  rfl
 
 @[simp]
 theorem exec_circuit (O : Gate R) (C : Circuit R) (ψ : PureState R) (c : Cost) :
-    exec O (QM.circuit C) (ψ, c) = PMF.pure ((), C.apply ψ, c + Cost.ofGates C.length) := by
-  sorry
+    exec O (QM.circuit C) (ψ, c) = PMF.pure ((), C.apply ψ, c + Cost.ofGates C.cost) := by
+  simp only [exec, QM.circuit, FreeM.liftM_lift]
+  rfl
 
 @[simp]
 theorem exec_query (O : Gate R) (ψ : PureState R) (c : Cost) :
     exec O QM.query (ψ, c) = PMF.pure ((), O.apply ψ, c + Cost.oneQuery) := by
-  sorry
+  simp only [exec, QM.query, FreeM.liftM_lift]
+  rfl
 
 @[simp]
 theorem exec_measure (O : Gate R) (ψ : PureState R) (c : Cost) :
     exec O QM.measure (ψ, c) = ψ.measure.map fun x => (x, PureState.ket x, c) := by
-  sorry
+  simp only [exec, QM.measure, FreeM.liftM_lift]
+  rfl
+
+/-- A single certified gate charges its budget, regardless of the matrix's size. -/
+@[simp]
+theorem exec_gate (O : Gate R) (G : CostedGate R) (ψ : PureState R) (c : Cost) :
+    exec O (QM.gate G) (ψ, c) = PMF.pure ((), G.gate.apply ψ, c + Cost.ofGates G.budget) := by
+  simp [QM.gate, Circuit.apply, Circuit.cost]
+
+/-- Iterating a deterministic unit-returning program adds its cost once per iteration. -/
+theorem exec_iterate (O : Gate R) (p : QM R Unit) (f : PureState R → PureState R) (d : Cost)
+    (hp : ∀ ψ c, exec O p (ψ, c) = PMF.pure ((), f ψ, c + d))
+    (k : ℕ) (ψ : PureState R) (c : Cost) :
+    exec O (QM.iterate k p) (ψ, c) = PMF.pure ((), f^[k] ψ, c + k • d) := by
+  induction k with
+  | zero => simp [QM.iterate]
+  | succ k ih =>
+    simp only [QM.iterate, exec_bind, ih, PMF.pure_bind]
+    rw [hp]
+    simp [Function.iterate_succ_apply', succ_nsmul, add_assoc]
 
 /-- The cost so far is only carried along: executing from cost `c` adds `c` to the cost of
 executing from `0`. -/
