@@ -1,6 +1,6 @@
 module
 
-public import QuantumLeap.Model.ImplementedGate
+public import QuantumLeap.Model.Tensor
 public import Mathlib.Analysis.Complex.Circle
 public import Mathlib.LinearAlgebra.Matrix.Notation
 public import Mathlib.Tactic.FinCases
@@ -16,6 +16,7 @@ public import Mathlib.Tactic.LinearCombination
 namespace QuantumLeap
 
 open Cslib.Quantum
+open Cslib.Quantum.Gate (parallel qubitPairEquiv)
 
 noncomputable section
 
@@ -62,7 +63,7 @@ def controlledPhase (θ : ℝ) : Gate (Qubits 2) :=
     · exact circle_mem_unitary _
     · exact one_mem _)
 
-/-- Exchange two neighboring wires, charged as one two-qubit gate. -/
+/-- Exchange two neighboring wires. -/
 def swap : Gate (Qubits 2) :=
   Gate.ofPerm ((qubitPairEquiv 1 1).symm.trans
     ((Equiv.prodComm _ _).trans (qubitPairEquiv 1 1)))
@@ -71,94 +72,60 @@ def swap : Gate (Qubits 2) :=
 def negate : Gate (Qubits 1) :=
   Gate.ofUnitary (-1) (by rw [Matrix.mem_unitaryGroup_iff]; simp)
 
-end QubitGate
-
-namespace ImplementedGate
-
-variable {R : Register}
-
-/-- Execute a list of elementary constructions first to last. -/
-def sequence (Cs : List (ImplementedGate R)) : ImplementedGate R :=
-  Cs.foldr .seq (.identity R)
 
 /-- Apply the same one-qubit gate to all wires. -/
-def onEach (G : Gate (Qubits 1)) : (n : ℕ) → ImplementedGate (Qubits n)
-  | 0 => .identity _
-  | n + 1 => (onEach G n).parallel (.one G)
-
-@[simp]
-theorem cost_onEach (G : Gate (Qubits 1)) (n : ℕ) : (onEach G n).cost = n := by
-  induction n with
-  | zero => rfl
-  | succ n ih => simp [onEach, ih, cost]
-
-/-- Number of elementary applications in the ancilla-free controlled-phase construction. -/
-def controlledPhaseCost : ℕ → ℕ
-  | 0 => 0
-  | 1 => 1
-  | 2 => 1
-  | n + 3 => 3 * controlledPhaseCost (n + 2) + 8
+def onEach (G : Gate (Qubits 1)) : (n : ℕ) → Gate (Qubits n)
+  | 0 => 1
+  | n + 1 => parallel (onEach G n) G
 
 /-- For positive arity, phase only the all-ones basis vector.
 
 The recursive controlled-square-root decomposition uses half-angle phases, smaller controlled
-bit flips, and explicit SWAP gates. It needs no ancillas. This deliberately simple construction
-has an exponential gate bound; it is not an optimized synthesis algorithm. Arity zero is idle.
+bit flips, and explicit SWAP gates. It needs no ancillas. Arity zero is idle.
 -/
-def controlledPhase : (n : ℕ) → ℝ → ImplementedGate (Qubits n)
-  | 0, _ => .identity _
-  | 1, θ => .one (QubitGate.phase θ)
-  | 2, θ => .two (QubitGate.controlledPhase θ)
+def multiControlledPhase : (n : ℕ) → ℝ → Gate (Qubits n)
+  | 0, _ => 1
+  | 1, θ => phase θ
+  | 2, θ => controlledPhase θ
   | n + 3, θ =>
-    let h := (identity (Qubits (n + 1))).parallel (.one QubitGate.hadamard)
-    let flip := sequence [h, controlledPhase (n + 2) Real.pi, h]
-    let v := (identity (Qubits (n + 1))).parallel
-      (.two (QubitGate.controlledPhase (θ / 2)))
-    let vInv := (identity (Qubits (n + 1))).parallel
-      (.two (QubitGate.controlledPhase (-(θ / 2))))
-    let exchange := (identity (Qubits (n + 1))).parallel (.two QubitGate.swap)
-    sequence [v, flip.parallel (identity (Qubits 1)), vInv,
-      flip.parallel (identity (Qubits 1)), exchange,
-      (controlledPhase (n + 2) (θ / 2)).parallel (identity (Qubits 1)), exchange]
+    -- No type annotations here: `parallel` must infer its block sizes from its arguments.
+    let h := parallel (1 : Gate (Qubits (n + 1))) hadamard
+    let flip := h * multiControlledPhase (n + 2) Real.pi * h
+    let flip' := parallel flip (1 : Gate (Qubits 1))
+    let v := parallel (1 : Gate (Qubits (n + 1))) (controlledPhase (θ / 2))
+    let vInv := parallel (1 : Gate (Qubits (n + 1))) (controlledPhase (-(θ / 2)))
+    let exchange := parallel (1 : Gate (Qubits (n + 1))) swap
+    let w := parallel (multiControlledPhase (n + 2) (θ / 2)) (1 : Gate (Qubits 1))
+    exchange * w * exchange * flip' * vInv * flip' * v
 
-@[simp]
-theorem cost_controlledPhase (n : ℕ) (θ : ℝ) :
-    (controlledPhase n θ).cost = controlledPhaseCost n := by
-  induction n using Nat.strong_induction_on generalizing θ with
-  | ind n ih =>
-    match n with
-    | 0 => rfl
-    | 1 => rfl
-    | 2 => rfl
-    | n + 3 =>
-      simp only [controlledPhase, sequence, List.foldr_cons, List.foldr_nil, cost,
-        cost_parallel, ih (n + 2) (by omega), controlledPhaseCost]
-      omega
-
-/-- Exact reflection about the all-zero basis state, including its global sign. -/
-def reflectZero : (n : ℕ) → ImplementedGate (Qubits n)
-  | 0 => .identity _
+/-- Reflection about the all-zero basis state, including its global sign. -/
+def reflectZero : (n : ℕ) → Gate (Qubits n)
+  | 0 => 1
   | n + 1 =>
-    let x := onEach QubitGate.bitFlip (n + 1)
-    sequence [x, controlledPhase (n + 1) Real.pi, x,
-      (identity (Qubits n)).parallel (.one QubitGate.negate)]
+    let x := onEach bitFlip (n + 1)
+    parallel (1 : Gate (Qubits n)) negate * x * multiControlledPhase (n + 1) Real.pi * x
 
-/-- Explicit Hadamard-conjugated diffusion circuit. -/
-def diffusion (n : ℕ) : ImplementedGate (Qubits n) :=
-  let h := onEach QubitGate.hadamard n
-  sequence [h, reflectZero n, h]
+/-- Hadamard-conjugated diffusion. -/
+def diffusion (n : ℕ) : Gate (Qubits n) :=
+  onEach hadamard n * reflectZero n * onEach hadamard n
 
-/-- Elementary gate count for the chosen diffusion construction. -/
+/-! ## Elementary gate counts
+
+These are the counts of the constructions above. No theorem connects them to the gates yet. -/
+
+/-- Elementary applications in `multiControlledPhase`. The recursion makes it exponential. -/
+def multiControlledPhaseCost : ℕ → ℕ
+  | 0 => 0
+  | 1 => 1
+  | 2 => 1
+  | n + 3 => 3 * multiControlledPhaseCost (n + 2) + 8
+
+/-- Elementary applications in `diffusion`. -/
 def diffusionCost : ℕ → ℕ
   | 0 => 0
-  | n + 1 => 4 * (n + 1) + controlledPhaseCost (n + 1) + 1
+  | n + 1 => 4 * (n + 1) + multiControlledPhaseCost (n + 1) + 1
 
-@[simp]
-theorem cost_diffusion (n : ℕ) : (diffusion n).cost = diffusionCost n := by
-  cases n with
-  | zero => rfl
-  | succ n => simp [diffusion, reflectZero, sequence, cost, diffusionCost]; omega
+end QubitGate
 
-end ImplementedGate
 end
 end QuantumLeap

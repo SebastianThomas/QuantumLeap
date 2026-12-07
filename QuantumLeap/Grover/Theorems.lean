@@ -1,6 +1,7 @@
 module
 
 public import QuantumLeap.Grover.Defs
+public import QuantumLeap.Model.QueryComplexity
 public import Mathlib.Analysis.Asymptotics.Defs
 
 /-!
@@ -12,7 +13,7 @@ with `θ = angle N M`.
 - (G1) `iterate_pow_apply_uniform`: `Gᵏ |s⟩ = cos ((2k+1) θ) |α⟩ + sin ((2k+1) θ) |β⟩`, with
   `|α⟩`, `|β⟩` the uniform superpositions over unmarked and marked elements.
   `run_groverCore` connects this to the semantics: before the measurement, the run is a point
-  mass at `(Gᵏ |s⟩) |−⟩`, after `k` queries and elementary-gate budget `gateBudget n k`.
+  mass at `(Gᵏ |s⟩) |−⟩`, after `k` queries and the gates `gateTrace n k`.
 - (G2) `successProb_eq`: the output is marked with probability `sin² ((2k+1) θ)`.
 - (G3) `le_successProb_optimalIterations`: with `k* = ⌊π / (4θ)⌋` iterations it is at least
   `1 - M / N`.
@@ -29,35 +30,34 @@ open Cslib.Quantum Real Filter Asymptotics
 
 variable {N n : ℕ}
 
-/-! ## Certified resource accounting -/
+/-! ## Resource accounting -/
+
+-- AI-generated (Claude): this section, restated with the recorded gates.
 
 /-- Resource accounting is independent of the analytic correctness of Grover's rotations. -/
 theorem exec_groverCore_resources (O : Gate (Reg n)) (k : ℕ)
-    (ψ : PureState (Reg n)) (c : Cost) :
+    (ψ : PureState (Reg n)) (c : QMTrace (Reg n)) :
     ∃ φ, exec O (groverCore n k) (ψ, c) =
-      PMF.pure ((), φ, c + ⟨k, gateBudget n k⟩) := by
+      PMF.pure ((), φ, c + ⟨k, gateTrace n k⟩) := by
   have hstep : ∀ ψ c, exec O (do
       QM.query
-      QM.gate (diffusionImplementation n).toCostedGate) (ψ, c) =
-      PMF.pure ((), (diffusionImplementation n).toGate.apply (O.apply ψ),
-        c + ⟨1, ImplementedGate.diffusionCost n⟩) := by
+      QM.gate (diffusionReg n)) (ψ, c) =
+      PMF.pure ((), (diffusionReg n).apply (O.apply ψ), c + ⟨1, [diffusionReg n]⟩) := by
     intro ψ c
-    simp only [exec_bind, exec_query, PMF.pure_bind, exec_gate, diffusion_budget]
-    congr 1
+    simp only [exec_bind, exec_query, PMF.pure_bind, exec_gate, add_assoc]
+    rfl
   simp only [groverCore, exec_bind, exec_gate, PMF.pure_bind]
   rw [exec_iterate O _ _ _ hstep]
-  refine ⟨(fun φ => (diffusionImplementation n).toGate.apply (O.apply φ))^[k]
-    ((preparation n).toGate.apply ψ), ?_⟩
-  have hcost : c + Cost.ofGates (preparation n).toCostedGate.budget +
-      k • (⟨1, ImplementedGate.diffusionCost n⟩ : Cost) = c + ⟨k, gateBudget n k⟩ := by
-    ext <;> simp [Cost.ofGates, gateBudget, add_assoc]
-  rw [hcost]
-  rfl
+  refine ⟨(fun φ => (diffusionReg n).apply (O.apply φ))^[k] ((preparation n).apply ψ), ?_⟩
+  have htrace : QMTrace.ofGate (preparation n) + k • (⟨1, [diffusionReg n]⟩ : QMTrace (Reg n)) =
+      ⟨k, gateTrace n k⟩ := by
+    refine QMTrace.ext ?_ ?_ <;> simp [QMTrace.ofGate, gateTrace]
+  rw [add_assoc, htrace]
 
-/-- Final measurement preserves the resource budget for every oracle and initial state. -/
+/-- Final measurement adds nothing to the trace, for every oracle and initial state. -/
 theorem run_grover_resources (O : Gate (Reg n)) (k : ℕ) (ψ : PureState (Reg n)) :
     ∃ φ : PureState (Reg n), run O (grover n k) ψ =
-      φ.measure.map (fun x => (x.1, PureState.ket x, ⟨k, gateBudget n k⟩)) := by
+      φ.measure.map (fun x => (x.1, PureState.ket x, ⟨k, gateTrace n k⟩)) := by
   obtain ⟨φ, hφ⟩ := exec_groverCore_resources O k ψ 0
   refine ⟨φ, ?_⟩
   simp only [zero_add] at hφ
@@ -65,9 +65,9 @@ theorem run_grover_resources (O : Gate (Reg n)) (k : ℕ) (ψ : PureState (Reg n
   simp only [PMF.bind_map]
   rfl
 
-/-- Every execution charges precisely the certified budget of the supplied constructions. -/
+/-- Every execution applies exactly the non-oracle gates `gateTrace n k`. -/
 theorem gates_eq_of_mem_support (O : Gate (Reg n)) (k : ℕ) (ψ : PureState (Reg n)) :
-    ∀ r ∈ (run O (grover n k) ψ).support, r.2.2.gates = gateBudget n k := by
+    ∀ r ∈ (run O (grover n k) ψ).support, r.2.2.gates = gateTrace n k := by
   obtain ⟨φ, hφ⟩ := run_grover_resources O k ψ
   intro r hr
   rw [hφ, PMF.mem_support_map_iff] at hr
@@ -85,11 +85,11 @@ theorem iterate_pow_apply_uniform (f : Fin (2 ^ n) → Bool) (k : ℕ) :
   sorry
 
 /-- Before the final measurement, the run of `groverCore` is a point mass at `(Gᵏ |s⟩) |−⟩`,
-after `k` queries and the certified elementary-gate budget `gateBudget n k`. -/
+after `k` queries and the gates `gateTrace n k`. -/
 theorem run_groverCore (f : Fin (2 ^ n) → Bool) (k : ℕ) :
     run (bitOracle f) (groverCore n k) (initState n) =
       PMF.pure ((), (((iterate n f) ^ k).apply (uniform n)).tensor minusState,
-        ⟨k, gateBudget n k⟩) := by
+        ⟨k, gateTrace n k⟩) := by
   sorry
 
 /-! ## (G2) Success probability -/

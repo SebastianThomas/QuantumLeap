@@ -10,11 +10,11 @@ public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Inverse
 
 The domain has `n` qubits and `N = 2^n` basis states. `grover n k` uses one further
 oracle output qubit. Preparation is an explicit Hadamard layer and `X; H` on the output.
-Each iteration makes one oracle query and runs an explicit ancilla-free diffusion circuit.
+Each iteration makes one oracle query and applies an explicit ancilla-free diffusion gate.
 
-The elementary gate budget is `n + 2 + k * ImplementedGate.diffusionCost n`; queries remain
-a separate resource. The current controlled-phase decomposition is deliberately simple and
-has an exponential gate count. It gives a certified construction, not an efficient gate bound.
+A run records the non-oracle gates `gateTrace n k`; queries are a separate resource. The count
+`gateBudget n k` of the underlying elementary constructions is not yet proved about these gates.
+It is exponential in `n`, since the controlled-phase decomposition is deliberately simple.
 
 By phase kickback the bit query acts as the phase oracle on the domain, so each iteration
 applies the phase oracle and then the Hadamard-conjugated all-zero reflection.
@@ -68,7 +68,7 @@ def uniform : PureState (Dom n) :=
 
 /-- Diffusion built explicitly from Hadamards and a controlled-phase decomposition. -/
 def diffusion : Gate (Dom n) :=
-  (ImplementedGate.diffusion n).toGate
+  QubitGate.diffusion n
 
 /-- The Grover iterate `G = (2 |s⟩⟨s| - I) Z_f` on the domain register. -/
 def iterate (f : Fin (2 ^ n) → Bool) : Gate (Dom n) :=
@@ -82,40 +82,28 @@ def initState : PureState (Reg n) :=
 def startState : PureState (Reg n) :=
   (uniform n).tensor minusState
 
-/-- Explicit preparation of `|s⟩|−⟩`: one Hadamard per domain wire and `X; H` on the output. -/
-def preparation : ImplementedGate (Reg n) :=
-  .tensor (ImplementedGate.onEach QubitGate.hadamard n)
-    (.seq (.one QubitGate.bitFlip) (.one QubitGate.hadamard))
+-- AI-generated (Claude): `preparation` to `groverCore`, rewritten with plain `Gate`s.
+/-- Preparation of `|s⟩|−⟩`: one Hadamard per domain wire and `X; H` on the output. -/
+def preparation : Gate (Reg n) :=
+  (QubitGate.onEach QubitGate.hadamard n).tensor (QubitGate.hadamard * QubitGate.bitFlip)
 
-/-- Explicit diffusion on the domain, with the oracle output wire idle. -/
-def diffusionImplementation : ImplementedGate (Reg n) :=
-  .tensor (ImplementedGate.diffusion n) (.identity (Qubits 1))
+/-- Diffusion on the domain, with the oracle output wire idle. -/
+def diffusionReg : Gate (Reg n) :=
+  (diffusion n).tensor 1
 
-@[simp]
-theorem preparation_cost : (preparation n).cost = n + 2 := by
-  simp [preparation, ImplementedGate.cost]
+/-- The non-oracle gates of `k` iterations: preparation, then `k` diffusions. -/
+def gateTrace (k : ℕ) : List (Gate (Reg n)) :=
+  preparation n :: List.replicate k (diffusionReg n)
 
-@[simp]
-theorem diffusionImplementation_cost :
-    (diffusionImplementation n).cost = ImplementedGate.diffusionCost n := by
-  simp [diffusionImplementation, ImplementedGate.cost]
-
-/-- Preparation's certificate charges its elementary construction count. -/
-theorem preparation_budget : (preparation n).toCostedGate.budget = n + 2 := by simp
-
-/-- Diffusion's certificate charges its elementary construction count. -/
-theorem diffusion_budget :
-    (diffusionImplementation n).toCostedGate.budget = ImplementedGate.diffusionCost n := by simp
-
-/-- Certified non-oracle elementary-gate budget for `k` iterations. -/
-def gateBudget (k : ℕ) : ℕ := n + 2 + k * ImplementedGate.diffusionCost n
+/-- Elementary gate count of the constructions behind `gateTrace n k`. -/
+def gateBudget (k : ℕ) : ℕ := n + 2 + k * QubitGate.diffusionCost n
 
 /-- Prepare the register, then run `k` oracle/diffusion iterations. -/
 def groverCore (k : ℕ) : QM (Reg n) Unit := do
-  QM.gate (preparation n).toCostedGate
+  QM.gate (preparation n)
   QM.iterate k do
     QM.query
-    QM.gate (diffusionImplementation n).toCostedGate
+    QM.gate (diffusionReg n)
 
 /-- Grover's algorithm with `k` iterations. It returns the measured domain element. -/
 def grover (k : ℕ) : QM (Reg n) (Fin (2 ^ n)) := do
