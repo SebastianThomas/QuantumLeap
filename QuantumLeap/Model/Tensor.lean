@@ -106,7 +106,7 @@ This section provides helpers for exactly these kinds of constructions.
 -/
 noncomputable section
 
-variable {k n : ℕ }
+variable {k n : ℕ}
 
 /-! ## Low level helpers -/
 
@@ -120,10 +120,10 @@ def reindex : (A.Index ≃ B.Index) → (Gate A →* Gate B) := sorry
 --     G.reindex e i j = G (e.symm i) (e.symm j) := rfl
 
 /-- Given a split of the Qubits apply the gate to the first part -/
-def onPart      : (C.Index ≃ A.Index × B.Index) → (Gate A →* Gate C) := sorry
+def onPart : (C.Index ≃ A.Index × B.Index) → (Gate A →* Gate C) := sorry
 
 /-- Convert a Qubit base vector to its binary representation -/
-def qubitBin   : (n : ℕ) → (Qubits n).Index ≃ (Fin n → Fin 2) := sorry
+def qubitBin : (n : ℕ) → (Qubits n).Index ≃ (Fin n → Fin 2) := sorry
 
 /-- Create a split from an index set -/
 def splitBits : (t : Fin k ↪ Fin n) →
@@ -139,22 +139,22 @@ def qubitPairEquiv (n m : ℕ) :
 /-! ## High level builders -/
 
 /-- Apply a gate on the Qubits Fin k ↪ Fin n maps to -/
-def onQubits    : (Fin k ↪ Fin n) → (Gate (Qubits k) →* Gate (Qubits n)) := sorry
+def onQubits : (Fin k ↪ Fin n) → (Gate (Qubits k) →* Gate (Qubits n)) := sorry
 
 /-- Apply a singular gate on a specific Qubit -/
-def onQubit     : Fin n → (Gate (Qubits 1) →* Gate (Qubits n)):= sorry
+def onQubit : Fin n → (Gate (Qubits 1) →* Gate (Qubits n)):= sorry
 
 /-- Apply a two-qubit gate on two specific Qubits -/
-def onPair      : (i j : Fin n) → i ≠ j → (Gate (Qubits 2) →* Gate (Qubits n)):= sorry
+def onPair : (i j : Fin n) → i ≠ j → (Gate (Qubits 2) →* Gate (Qubits n)):= sorry
 
 /-- Apply G and K stacked on top of each other -/
 def parallel {n m : ℕ} (G : Gate (Qubits n)) (K : Gate (Qubits m)) : Gate (Qubits (n + m)) := sorry
 
 /-- G^⊗n Apply a singular gate on each Qubit -/
-def piTensor    : (Fin n → Gate (Qubits 1)) → Gate (Qubits n)    := sorry
+def piTensor : (Fin n → Gate (Qubits 1)) → Gate (Qubits n)    := sorry
 
 /-- Apply G b if control is b -/
-def select      : (B.Index → Gate A) → Gate (B.prod A)       :=sorry
+def select : (B.Index → Gate A) → Gate (B.prod A)       :=sorry
 
 /-- |x⟩ ↦ |f x⟩ Convert a permutation to a gate. -/
 def ofClassical : Equiv.Perm A.Index → Gate A := sorry

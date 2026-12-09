@@ -44,6 +44,7 @@ open Cslib.Quantum
 
 /-- The base cost model for QM. Usually used with extra typeclasses like `UnitElementaryCost`,... -/
 structure GateCost where
+  /-- The cost of a gate. -/
   cost : {R : Register} → Gate R → ℕ∞
   cost_one : ∀ {R : Register}, cost (1 : Gate R) = 0
   cost_mul_le : ∀ {R : Register} (G H : Gate R), cost (G * H) ≤ cost G + cost H
@@ -91,6 +92,7 @@ example (c : GateCost) [UnitElementaryCost c] (E1 E2 E3 : Gate (Qubits 1)) :
   grw [c.cost_tensor_le, c.cost_mul_le, c.cost_mul_le, h E1, h E2, h E3]
   norm_num
 
+/-- Generic search: prepare with `P`, then `k` rounds of query and diffusion `D`, then measure. -/
 def search {R : Register} (P D : Gate R) (k : ℕ) : QM R R.Index := do
   QM.gate P
   QM.iterate k do
@@ -112,7 +114,9 @@ example (c : GateCost) {R : Register} {ι : Type*} (O : ι → Gate R) (ψ₀ : 
   simp only [search, run, exec_bind, exec_gate, PMF.pure_bind,
     exec_iterate (O i) _ _ _ hstep, exec_measure, PMF.mem_support_map_iff] at hr
   obtain ⟨x, _, rfl⟩ := hr
-  simp [QMTrace.ofGate]
+  simp only [QMTrace.ofGate, zero_add, QMTrace.add_gates, QMTrace.nsmul_gates,
+    List.flatten_replicate_singleton, List.cons_append, List.nil_append, List.map_cons,
+    List.map_replicate, List.sum_cons, List.sum_replicate, nsmul_eq_mul, ge_iff_le]
   grw [hP, hD]
 
 end QuantumLeap

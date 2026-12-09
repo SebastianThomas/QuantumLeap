@@ -61,7 +61,8 @@ theorem run_grover_resources (O : Gate (Reg n)) (k : ℕ) (ψ : PureState (Reg n
   obtain ⟨φ, hφ⟩ := exec_groverCore_resources O k ψ 0
   refine ⟨φ, ?_⟩
   simp only [zero_add] at hφ
-  simp only [run, grover, exec_bind, hφ, PMF.pure_bind, exec_measure, exec_pure]
+  simp only [run, grover, exec_bind, hφ, PMF.pure_bind, exec_pure]
+  rw [exec_measure]
   simp only [PMF.bind_map]
   rfl
 
