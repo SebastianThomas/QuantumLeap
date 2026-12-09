@@ -2,21 +2,22 @@ module
 
 public import QuantumLeap.Model.Oracle
 public import QuantumLeap.Model.QM
+public import QuantumLeap.Model.QubitGates
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Inverse
 
 /-!
 # Grover's search: definitions
 
-Let `f : Fin N → Bool` have `M` marked elements and let `θ = arcsin √(M / N)`. The program
-`grover N k` works on `Reg N`, the domain register `Fin N` and one oracle output qubit:
+The domain has `n` qubits and `N = 2^n` basis states. `grover n k` uses one further
+oracle output qubit. Preparation is an explicit Hadamard layer and `X; H` on the output.
+Each iteration makes one oracle query and applies an explicit ancilla-free diffusion gate.
 
-1. prepare `|s⟩|−⟩` from `|0⟩|0⟩`, where `|s⟩` is the uniform superposition (one free gate),
-2. apply the Grover iterate `k` times: one `query`, then the diffusion `2 |s⟩⟨s| - I` on the
-   domain register,
-3. measure and return the domain part of the outcome.
+A run records the non-oracle gates `gateTrace n k`; queries are a separate resource. The count
+`gateBudget n k` of the underlying elementary constructions is not yet proved about these gates.
+It is exponential in `n`, since the controlled-phase decomposition is deliberately simple.
 
-By phase kickback, the query on `|ψ⟩|−⟩` acts as the phase oracle on `|ψ⟩`. So on the domain
-register each iteration applies `G = (2 |s⟩⟨s| - I) Z_f` (`Grover.iterate`).
+By phase kickback the bit query acts as the phase oracle on the domain, so each iteration
+applies the phase oracle and then the Hadamard-conjugated all-zero reflection.
 -/
 
 @[expose] public section
@@ -26,16 +27,13 @@ namespace QuantumLeap.Grover
 open Cslib.Quantum Real
 open scoped ENNReal
 
-/-- The domain register `Fin N`. -/
-abbrev Dom (N : ℕ) : Register where
-  Index := Fin N
-  fintype := inferInstance
-  decEq := inferInstance
+/-- The `n`-qubit domain, with `2^n` computational basis states. -/
+abbrev Dom (n : ℕ) : Register := Qubits n
 
-/-- The register Grover's algorithm works on: the domain and one oracle output qubit. -/
-abbrev Reg (N : ℕ) : Register := QueryRegister (Dom N)
+/-- The domain and one oracle output qubit. -/
+abbrev Reg (n : ℕ) : Register := QueryRegister (Dom n)
 
-variable {N : ℕ}
+variable {N n : ℕ}
 
 /-- The marked elements of `f`. -/
 def marked (f : Fin N → Bool) : Finset (Fin N) :=
@@ -56,54 +54,69 @@ noncomputable def optimalIterations (N M : ℕ) : ℕ :=
 noncomputable section
 
 /-- The normalized uniform superposition over `S`. It is the zero vector if `S` is empty. -/
-def uniformOn (S : Finset (Fin N)) : StateVector (Dom N) :=
+def uniformOn (S : Finset (Fin (2 ^ n))) : StateVector (Dom n) :=
   WithLp.toLp 2 fun x => if x ∈ S then ((sqrt S.card)⁻¹ : ℂ) else 0
 
-theorem norm_uniformOn {S : Finset (Fin N)} (hS : S.Nonempty) : ‖uniformOn S‖ = 1 := by
+theorem norm_uniformOn {S : Finset (Fin (2 ^ n))} (hS : S.Nonempty) : ‖uniformOn S‖ = 1 := by
   sorry
 
-variable (N) [NeZero N]
+variable (n)
 
-/-- The uniform superposition `|s⟩` over all of `Fin N`. -/
-def uniform : PureState (Dom N) :=
+/-- The uniform superposition `|s⟩` over all of `Fin (2^n)`. -/
+def uniform : PureState (Dom n) :=
   PureState.ofVec (uniformOn Finset.univ) (norm_uniformOn Finset.univ_nonempty)
 
-/-- The diffusion operator `2 |s⟩⟨s| - I`. -/
-def diffusion : Gate (Dom N) :=
-  Gate.reflection (uniform N)
+/-- Diffusion built explicitly from Hadamards and a controlled-phase decomposition. -/
+def diffusion : Gate (Dom n) :=
+  QubitGate.diffusion n
 
 /-- The Grover iterate `G = (2 |s⟩⟨s| - I) Z_f` on the domain register. -/
-def iterate (f : Fin N → Bool) : Gate (Dom N) :=
-  diffusion N * phaseOracle f
+def iterate (f : Fin (2 ^ n) → Bool) : Gate (Dom n) :=
+  diffusion n * phaseOracle f
 
 /-- The initial state `|0⟩|0⟩`. -/
-def initState : PureState (Reg N) :=
-  PureState.ket (R := Reg N) ((0 : Fin N), (0 : Fin 2))
+def initState : PureState (Reg n) :=
+  PureState.ket (R := Reg n) ((0 : Fin (2 ^ n)), (0 : Fin 2))
 
 /-- The state `|s⟩|−⟩` after preparation. -/
-def startState : PureState (Reg N) :=
-  (uniform N).tensor minusState
+def startState : PureState (Reg n) :=
+  (uniform n).tensor minusState
 
-/-- Grover's algorithm before the final measurement: prepare `|s⟩|−⟩`, then apply the iterate
-`k` times. -/
-def groverCore (k : ℕ) : QM (Reg N) Unit := do
-  QM.gate (Gate.mapping (initState N) (startState N))
+-- AI-generated (Claude): `preparation` to `groverCore`, rewritten with plain `Gate`s.
+/-- Preparation of `|s⟩|−⟩`: one Hadamard per domain wire and `X; H` on the output. -/
+def preparation : Gate (Reg n) :=
+  (QubitGate.onEach QubitGate.hadamard n).tensor (QubitGate.hadamard * QubitGate.bitFlip)
+
+/-- Diffusion on the domain, with the oracle output wire idle. -/
+def diffusionReg : Gate (Reg n) :=
+  (diffusion n).tensor 1
+
+/-- The non-oracle gates of `k` iterations: preparation, then `k` diffusions. -/
+def gateTrace (k : ℕ) : List (Gate (Reg n)) :=
+  preparation n :: List.replicate k (diffusionReg n)
+
+/-- Elementary gate count of the constructions behind `gateTrace n k`. -/
+def gateBudget (k : ℕ) : ℕ := n + 2 + k * QubitGate.diffusionCost n
+
+/-- Prepare the register, then run `k` oracle/diffusion iterations. -/
+def groverCore (k : ℕ) : QM (Reg n) Unit := do
+  QM.gate (preparation n)
   QM.iterate k do
     QM.query
-    QM.gate ((diffusion N).tensor 1)
+    QM.gate (diffusionReg n)
 
 /-- Grover's algorithm with `k` iterations. It returns the measured domain element. -/
-def grover (k : ℕ) : QM (Reg N) (Fin N) := do
-  groverCore N k
+def grover (k : ℕ) : QM (Reg n) (Fin (2 ^ n)) := do
+  groverCore n k
   let r ← QM.measure
   pure r.1
 
-variable {N}
+variable {n}
 
-/-- The probability that `grover N k`, run against the oracle for `f` from `|0⟩|0⟩`, returns a
+/-- The probability that `grover n k`, run against the oracle for `f` from `|0⟩|0⟩`, returns a
 marked element. -/
-def successProb (f : Fin N → Bool) (k : ℕ) : ℝ≥0∞ :=
-  (run (bitOracle f) (grover N k) (initState N)).toOuterMeasure {r | f r.1 = true}
+def successProb (f : Fin (2 ^ n) → Bool) (k : ℕ) : ℝ≥0∞ :=
+  (run (bitOracle f) (grover n k) (initState n)).toOuterMeasure {r | f r.1 = true}
 
 end
 

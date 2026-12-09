@@ -7,7 +7,8 @@ Authors: QudeLeap Team
 /-
 Vendored from CsLib pull request #689 (https://github.com/leanprover/cslib/pull/689),
 commit af1eb55e5a2778d7f363bb3b93fa9a723977ae6b.
-Modified for QuantumLeap: import paths. See README.md, "Third-party code".
+Modified for QuantumLeap: import paths; comment on `Register.prod` (AI-generated edit).
+See README.md, "Third-party code".
 -/
 
 module
@@ -39,6 +40,14 @@ structure Register where
 attribute [instance] Register.fintype Register.decEq
 
 namespace Register
+
+/- QuantumLeap note (AI-generated; see README, "Third-party code"):
+`prod` is a plain `def`, so `(prod R S).Index` equals `R.Index × S.Index` only at default
+transparency. A tuple `(x, y)` elaborates as an index, but `rw`/`simp` then reject terms like
+`PureState.ket (x, y)` (`rw` fails to find its pattern: "not type-correct under the implicit
+transparency level"). Workaround: build indices with
+`def pair (x : R.Index) (y : S.Index) : (prod R S).Index := (x, y)`.
+Making `prod` `@[reducible]` also fixes it. -/
 
 /-- Product/tensor register. -/
 def prod (left right : Register) : Register := by
