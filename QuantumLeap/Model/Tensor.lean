@@ -40,8 +40,14 @@ theorem tensor_apply (v : StateVector A) (w : StateVector B) (x : A.Index) (y : 
 /-- The norm is multiplicative on tensor products. -/
 theorem norm_tensor (v : StateVector A) (w : StateVector B) :
     ‖tensor v w‖ = ‖v‖ * ‖w‖ := by
-  sorry
-
+  rw [tensor]
+  rw [EuclideanSpace.norm_eq, EuclideanSpace.norm_eq, EuclideanSpace.norm_eq]
+  rw [← Real.sqrt_mul]
+  · simp only [Finset.sum_mul_sum]
+    congr 1
+    simp only [Complex.norm_mul, mul_pow]
+    apply Fintype.sum_prod_type
+  · simp [Finset.sum_nonneg]
 end
 
 end StateVector
@@ -63,7 +69,22 @@ theorem tensor_apply (ψ : PureState A) (φ : PureState B) (x : A.Index) (y : B.
 /-- Basis kets are tensor products of basis kets. -/
 theorem ket_tensor_ket (x : A.Index) (y : B.Index) :
     (ket x).tensor (ket y) = ket (R := A.prod B) (x, y) := by
-  sorry
+  ext ⟨a, b⟩
+  rw [tensor_apply, ket_apply, ket_apply]
+  erw [ket_apply]
+  by_cases hax : a = x
+  · by_cases hby : b = y
+    · simp_all only [↓reduceIte, mul_one, left_eq_ite_iff, one_ne_zero, imp_false, not_not]
+      rfl
+    · simp_all only [↓reduceIte, mul_zero, right_eq_ite_iff, zero_ne_one, imp_false]
+      intros h
+      have hnby := congrArg Prod.snd h
+      contradiction
+  · simp_all only [↓reduceIte, mul_ite, mul_one, mul_zero, ite_self, right_eq_ite_iff, zero_ne_one,
+      imp_false]
+    intros h
+    have hnax := congrArg Prod.fst h
+    contradiction
 
 end
 
@@ -81,7 +102,12 @@ def tensor (G : Gate A) (K : Gate B) : Gate (A.prod B) :=
 /-- A tensor product of gates acts factorwise on a tensor product of states. -/
 theorem tensor_apply_tensor (G : Gate A) (K : Gate B) (ψ : PureState A) (φ : PureState B) :
     (G.tensor K).apply (ψ.tensor φ) = (G.apply ψ).tensor (K.apply φ) := by
-  sorry
+  ext ⟨a, b⟩
+  change ∑ j : A.Index × B.Index, (G a j.1 * K b j.2) * (ψ j.1 * φ j.2) =
+    (∑ i, G a i * ψ i) * (∑ j, K b j * φ j)
+  rw [Fintype.sum_prod_type]
+  rw [Finset.sum_mul_sum]
+  simp only [mul_mul_mul_comm]
 
 end
 
