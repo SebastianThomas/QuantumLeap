@@ -27,7 +27,14 @@ def prob (ψ : PureState R) (x : R.Index) : ℝ≥0∞ :=
 
 /-- The Born-rule probabilities sum to one, since `ψ` is a unit vector. -/
 theorem sum_prob (ψ : PureState R) : ∑ x, ψ.prob x = 1 := by
-  sorry
+  have h := ψ.norm_eq_one
+  rw [EuclideanSpace.norm_eq, Real.sqrt_eq_one] at h
+  unfold prob
+  rw [← ENNReal.ofReal_sum_of_nonneg]
+  · rw [ENNReal.ofReal_eq_one]
+    exact h
+  intros i hi
+  exact sq_nonneg _
 
 /-- The outcome distribution of measuring `ψ` in the computational basis. -/
 def measure (ψ : PureState R) : PMF R.Index :=
@@ -40,7 +47,11 @@ theorem measure_apply (ψ : PureState R) (x : R.Index) :
 
 /-- Measuring a basis ket gives its label with certainty. -/
 theorem measure_ket (x : R.Index) : (ket x).measure = PMF.pure x := by
-  sorry
+  ext y
+  rw [measure_apply, PMF.pure_apply, ket_apply]
+  by_cases y = x
+  · simp_all
+  · simp_all
 
 end
 
