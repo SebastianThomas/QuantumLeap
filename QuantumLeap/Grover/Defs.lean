@@ -58,7 +58,21 @@ def uniformOn (S : Finset (Fin (2 ^ n))) : StateVector (Dom n) :=
   WithLp.toLp 2 fun x => if x ∈ S then ((sqrt S.card)⁻¹ : ℂ) else 0
 
 theorem norm_uniformOn {S : Finset (Fin (2 ^ n))} (hS : S.Nonempty) : ‖uniformOn S‖ = 1 := by
-  sorry
+  rw [EuclideanSpace.norm_eq]
+  rw [Real.sqrt_eq_one]
+  have hentry (x : Fin (2 ^ n)) :
+    ‖uniformOn S x‖ ^ 2 = if x ∈ S then (S.card : ℝ)⁻¹ else 0 := by
+    by_cases hx : x ∈ S
+    · rewrite [uniformOn]
+      simp_all
+    · rewrite [uniformOn]
+      simp_all
+  rw [Finset.sum_congr rfl fun x _ => hentry x]
+  rw [Finset.sum_ite_mem]
+  simp only [Finset.subset_univ, inf_of_le_right, Finset.sum_const, nsmul_eq_mul]
+  rw [mul_inv_cancel₀]
+  rw [Nat.cast_ne_zero]
+  exact hS.card_ne_zero
 
 variable (n)
 
