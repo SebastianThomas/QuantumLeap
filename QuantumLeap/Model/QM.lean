@@ -191,7 +191,37 @@ theorem exec_iterate (O : Gate R) (p : QM R Unit) (f : PureState R → PureState
 trace of executing from `0`. -/
 theorem exec_eq_map_run (O : Gate R) (p : QM R α) (ψ : PureState R) (c : QMTrace R) :
     exec O p (ψ, c) = (run O p ψ).map fun r => (r.1, r.2.1, c + r.2.2) := by
-  sorry
+  induction p generalizing ψ c with
+  | pure a =>
+    simp only [FreeM.pure_eq_pure, exec_pure]
+    unfold run
+    rw [exec_pure]
+    rw [PMF.pure_map]
+    simp
+  | liftBind op k ih =>
+    unfold run
+    simp only [FreeM.liftBind_eq, FreeM.bind_eq_bind]
+    cases op with
+    | gate G =>
+      rw [← QM.gate]
+      simp only [exec_bind, exec_gate, PMF.pure_bind, zero_add]
+      rw [ih, ih]
+      rw [PMF.map_comp]
+      simp only [Function.comp_def, add_assoc]
+    | query =>
+      rw [← QM.query]
+      simp only [exec_bind, exec_query, PMF.pure_bind, zero_add]
+      rw [ih, ih]
+      rw [PMF.map_comp]
+      simp only [Function.comp_def, add_assoc]
+    | measure =>
+      rw [← QM.measure]
+      simp only [exec_bind, exec_measure, PMF.bind_map, PMF.map_bind]
+      congr 1
+      funext x
+      simp only [Function.comp_apply]
+      rw [ih, ih]
+      simp [← Function.id_def, PMF.map_id]
 
 end
 
