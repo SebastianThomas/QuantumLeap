@@ -1,6 +1,6 @@
 module
 
-public import QuantumLeap.Model.Tensor
+public import QuantumLeap.Model.GateBuilders
 public import QuantumLeap.Model.QM
 public import Mathlib.Data.ENat.Lattice
 

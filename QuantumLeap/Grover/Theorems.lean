@@ -171,7 +171,7 @@ theorem iterate_applyVec (f : Fin (2 ^ n) → Bool) (φ : ℝ) :
 /-! **(G1).2** -/
 /-- A Hadamard on every wire sends `|0⟩` to `|s⟩`. -/
 theorem onEach_hadamard_apply_zero (n : ℕ) :
-    (QubitGate.onEach QubitGate.hadamard n).apply (PureState.ket (0 : Fin (2 ^ n))) =
+    (Gate.onEach QubitGate.hadamard n).apply (PureState.ket (0 : Fin (2 ^ n))) =
       uniform n := by
   sorry
 

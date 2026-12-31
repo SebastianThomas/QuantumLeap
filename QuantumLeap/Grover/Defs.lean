@@ -2,7 +2,7 @@ module
 
 public import QuantumLeap.Model.Oracle
 public import QuantumLeap.Model.QM
-public import QuantumLeap.Model.QubitGates
+public import QuantumLeap.Model.CompositeGates
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Inverse
 
 /-!
@@ -99,7 +99,7 @@ def startState : PureState (Reg n) :=
 -- AI-generated (Claude): `preparation` to `groverCore`, rewritten with plain `Gate`s.
 /-- Preparation of `|s⟩|−⟩`: one Hadamard per domain wire and `X; H` on the output. -/
 def preparation : Gate (Reg n) :=
-  (QubitGate.onEach QubitGate.hadamard n).tensor (QubitGate.hadamard * QubitGate.bitFlip)
+  (Gate.onEach QubitGate.hadamard n).tensor (QubitGate.hadamard * QubitGate.bitFlip)
 
 /-- Diffusion on the domain, with the oracle output wire idle. -/
 def diffusionReg : Gate (Reg n) :=

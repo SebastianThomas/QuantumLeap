@@ -26,9 +26,11 @@ QuantumLeap/
 │   │   └── AllToAllConnectivity    place gates on any wire at no cost
 │   ├── QueryComplexity.lean        worst-case complexity
 │   ├── Measurement.lean            born rule
-│   ├── Tensor.lean                 building gates from smaller gates
+│   ├── Tensor.lean                 tensor products of states and gates
+│   ├── GateBuilders.lean           building gates from smaller gates
 │   ├── GenericGates.lean           abstract gates
-│   ├── QubitGates.lean             common elementary gates
+│   ├── ElementaryGates.lean        common elementary gates
+│   ├── CompositeGates.lean         explicit multi-qubit gate constructions
 │   └── Oracle.lean                 oracle gates
 │
 └── Grover/                         showcase formalization of Grover

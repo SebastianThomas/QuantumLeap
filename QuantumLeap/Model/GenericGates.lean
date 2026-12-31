@@ -50,6 +50,11 @@ theorem reflection_applyVec (v : PureState R) (w : StateVector R) :
   simp
   ring
 
+/-- Conjugating a reflection by a unitary reflects about the image state. -/
+theorem conj_reflection (U : Gate R) (v : PureState R) :
+    U * reflection v * U⁻¹ = reflection (U.apply v) := by
+  sorry
+
 theorem exists_apply_ket_eq (x : R.Index) (ψ : PureState R) :
     ∃ G : Gate R, G.apply (PureState.ket x) = ψ := by
   have horth : Orthonormal ℂ
