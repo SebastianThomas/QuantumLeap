@@ -1,6 +1,5 @@
 module
 
-public import QuantumLeap.Basic
 public import QuantumLeap.Vendor.PR689.Gate
 public import QuantumLeap.Model.Tensor
 public import QuantumLeap.Model.GateComplexity
