@@ -82,41 +82,4 @@ theorem gateComplexity_le_iff (c : GateCost) {R : Register} {α : Type} {ι : Ty
       ∀ i, ∀ r ∈ (run (O i) P ψ₀).support, (r.2.2.gates.map c.cost).sum ≤ k := by
   simp [gateComplexity]
 
-
-/-! ## Examples -/
-
--- AI-generated (Claude).
-example (c : GateCost) [UnitElementaryCost c] (E1 E2 E3 : Gate (Qubits 1)) :
-    c.cost ((E1 * E2).tensor (E3 * E2)) ≤ 4 := by
-  have h (E : Gate (Qubits 1)) : c.cost E ≤ 1 := UnitElementaryCost.cost_oneQubit_le E
-  grw [c.cost_tensor_le, c.cost_mul_le, c.cost_mul_le, h E1, h E2, h E3]
-  norm_num
-
-/-- Generic search: prepare with `P`, then `k` rounds of query and diffusion `D`, then measure. -/
-def search {R : Register} (P D : Gate R) (k : ℕ) : QM R R.Index := do
-  QM.gate P
-  QM.iterate k do
-    QM.query
-    QM.gate D
-  QM.measure
-
--- AI-generated (Claude).
-example (c : GateCost) {R : Register} {ι : Type*} (O : ι → Gate R) (ψ₀ : PureState R)
-    (P D : Gate R) (k p d : ℕ) (hP : c.cost P ≤ p) (hD : c.cost D ≤ d) :
-    gateComplexity c O (search P D k) ψ₀ ≤ p + k * d := by
-  rw [gateComplexity_le_iff]
-  intro i r hr
-  have hstep : ∀ ψ t, exec (O i) (do QM.query; QM.gate D) (ψ, t) =
-      PMF.pure ((), D.apply ((O i).apply ψ), t + ⟨1, [D]⟩) := by
-    intro ψ t
-    simp only [exec_bind, exec_query, PMF.pure_bind, exec_gate, add_assoc]
-    rfl
-  simp only [search, run, exec_bind, exec_gate, PMF.pure_bind,
-    exec_iterate (O i) _ _ _ hstep, exec_measure, PMF.mem_support_map_iff] at hr
-  obtain ⟨x, _, rfl⟩ := hr
-  simp only [QMTrace.ofGate, zero_add, QMTrace.add_gates, QMTrace.nsmul_gates,
-    List.flatten_replicate_singleton, List.cons_append, List.nil_append, List.map_cons,
-    List.map_replicate, List.sum_cons, List.sum_replicate, nsmul_eq_mul, ge_iff_le]
-  grw [hP, hD]
-
 end QuantumLeap

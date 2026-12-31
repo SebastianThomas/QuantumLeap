@@ -8,7 +8,9 @@ public import Mathlib.Probability.ProbabilityMassFunction.Constructions
 
 `PureState.measure ψ` is the outcome distribution of measuring `ψ` in the computational basis:
 by the Born rule, outcome `x` has probability `‖ψ x‖ ^ 2`. After outcome `x` the state collapses
-to `ket x`; this is done by the semantics of the quantum monad (`QuantumLeap.QM`), not here.
+to `ket x`.
+
+This module defines helpers used in the QM semantics.
 -/
 
 @[expose] public section
