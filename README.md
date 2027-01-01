@@ -95,3 +95,23 @@ Bump `rev` for both `mathlib` and `cslib` in `lakefile.toml` to the same new tag
 ```bash
 lake update   # also fetches the Mathlib cache
 ```
+
+## Releases
+
+Releases use our own version numbers (`v0.1.0`, `v0.2.0`, …), not the Lean version: several
+releases can share one Lean version, which each release records in its `lean-toolchain`.
+
+Set `version` in `lakefile.toml`, commit and push that to `main`, then tag the commit with the
+same number:
+
+```bash
+git tag -a v0.1.0 -m "QuantumLeap v0.1.0"
+```
+
+```bash
+git push origin v0.1.0
+```
+
+Pushing the tag runs `.github/workflows/create-release.yml`, which creates the GitHub release.
+It fails if the tag does not match `version`. Do not move a tag after pushing it; make a new
+version instead.

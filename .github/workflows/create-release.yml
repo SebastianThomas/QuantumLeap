@@ -1,22 +1,31 @@
 name: Create Release
 
+# Creates a GitHub release when a version tag such as `v0.1.0` is pushed.
+# The tag must match `version` in lakefile.toml; the Lean version is the one in lean-toolchain.
+
 on:
   push:
-    branches:
-      - 'main'
-      - 'master'
-    paths:
-      - 'lean-toolchain'
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
 
 jobs:
-  lean-release-tag:
-    name: Add Lean release tag
+  release:
+    name: Create GitHub release
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-    - name: lean-release-tag action
-      uses: leanprover-community/lean-release-tag@v1
-      with:
-        do-release: true
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/checkout@v5
+      - name: Check that the tag matches lakefile.toml
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("lakefile.toml", "rb"))["version"])')
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $version in lakefile.toml"
+            exit 1
+          fi
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "QuantumLeap $GITHUB_REF_NAME" \
+            --notes "Lean toolchain: $(cat lean-toolchain)" --generate-notes
