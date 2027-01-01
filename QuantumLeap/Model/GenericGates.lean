@@ -41,6 +41,15 @@ theorem reflection_mem_unitaryGroup (v : PureState R) :
 def reflection (v : PureState R) : Gate R :=
   ofUnitary _ (reflection_mem_unitaryGroup v)
 
+theorem reflection_applyVec (v : PureState R) (w : StateVector R) :
+    (reflection v).applyVec w = (2 * inner ℂ v.vec w) • v.vec - w := by
+  ext i
+  change (2 • Matrix.vecMulVec _ _ - 1 : HilbertOperator R).mulVec _ i = _
+  rw [Matrix.sub_mulVec, Matrix.smul_mulVec, Matrix.vecMulVec_mulVec, Matrix.one_mulVec,
+    EuclideanSpace.inner_eq_star_dotProduct, dotProduct_comm]
+  simp
+  ring
+
 theorem exists_apply_ket_eq (x : R.Index) (ψ : PureState R) :
     ∃ G : Gate R, G.apply (PureState.ket x) = ψ := by
   have horth : Orthonormal ℂ
