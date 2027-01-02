@@ -50,10 +50,32 @@ theorem reflection_applyVec (v : PureState R) (w : StateVector R) :
   simp
   ring
 
+/-! conj_reflection & helpers -/
+/-- Gates are equal when they act equally on all vectors. -/
+theorem ext_applyVec {G K : Gate R}
+    (h : ∀ w : StateVector R, G.applyVec w = K.applyVec w) : G = K := by
+  apply ext
+  intros i j
+  exact congrFun (congrFun (HilbertOperator.ext_of_applyVec_eq h) i ) j
+
+theorem applyVec_inv_applyVec (U : Gate R) (w : StateVector R) :
+    U.applyVec (U⁻¹.applyVec w) = w := by
+  exact applyVec_conjTranspose_applyVec U w
+
+theorem inner_applyVec_left (U : Gate R) (v w : StateVector R) :
+    inner ℂ (U.applyVec v) w = inner ℂ v (U⁻¹.applyVec w) := by
+  nth_rw 1 [← applyVec_inv_applyVec U w]
+  exact HilbertOperator.inner_applyVec_applyVec_of_mem_unitaryGroup U.unitary _ _
+
 /-- Conjugating a reflection by a unitary reflects about the image state. -/
 theorem conj_reflection (U : Gate R) (v : PureState R) :
     U * reflection v * U⁻¹ = reflection (U.apply v) := by
-  sorry
+  apply ext_applyVec
+  intro w
+  rw [mul_applyVec, mul_applyVec]
+  rw [reflection_applyVec, reflection_applyVec]
+  rw [applyVec_sub, applyVec_smul, applyVec_inv_applyVec]
+  rw [apply_coe, inner_applyVec_left]
 
 theorem exists_apply_ket_eq (x : R.Index) (ψ : PureState R) :
     ∃ G : Gate R, G.apply (PureState.ket x) = ψ := by
